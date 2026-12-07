@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ContractWatch — API & JSON Schema Contract Monitor</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --bg-elev: #111622;
+    --bg-card: #151b29;
+    --bg-hover: #1b2335;
+    --border: #242e42;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --accent: #6366f1;
+    --accent-hover: #818cf8;
+    --ok: #22c55e;
+    --ok-bg: rgba(34, 197, 94, 0.12);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.14);
+    --crit: #ef4444;
+    --crit-bg: rgba(239, 68, 68, 0.14);
+    --pending: #64748b;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text);
+    line-height: 1.5; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent-hover); text-decoration: none; }
+  button, input, select, textarea { font-family: inherit; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 24px; background: rgba(11, 14, 20, 0.9);
+    backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+  .brand-dot {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: linear-gradient(135deg, #6366f1, #22d3ee);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: #0b0e14;
+  }
+  .nav-tabs { display: flex; gap: 6px; }
+  .nav-tab {
+    background: transparent; border: 1px solid transparent; color: var(--muted);
+    padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 500;
+  }
+  .nav-tab:hover { color: var(--text); background: var(--bg-elev); }
+  .nav-tab.active { color: var(--text); background: var(--bg-card); border-color: var(--border); }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+    padding: 7px 13px; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 6px; transition: 0.15s ease;
+  }
+  .btn:hover { background: var(--bg-hover); border-color: #364561; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-ok { background: rgba(34, 197, 94, 0.16); border-color: rgba(34, 197, 94, 0.4); color: #86efac; }
+  .btn-ok:hover { background: rgba(34, 197, 94, 0.25); }
+  .btn-danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; }
+  .btn-danger:hover { background: rgba(239, 68, 68, 0.24); }
+  .btn-sm { padding: 4px 9px; font-size: 12px; }
+
+  .container { max-width: 1360px; margin: 0 auto; padding: 22px 24px 60px; }
+
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px; margin-bottom: 22px;
+  }
+  .kpi {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi-val { font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.03em; text-transform: uppercase;
+  }
+  .badge-OK { background: var(--ok-bg); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
+  .badge-WARNING { background: var(--warn-bg); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+  .badge-CRITICAL { background: var(--crit-bg); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+  .badge-PENDING { background: rgba(100, 116, 139, 0.16); color: #94a3b8; border: 1px solid rgba(100, 116, 139, 0.3); }
+  .badge-plan { background: rgba(99, 102, 241, 0.15); color: #a5b4fc; border: 1px solid rgba(99, 102, 241, 0.35); }
+  .method-tag {
+    font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 2px 6px;
+    border-radius: 4px; background: #1e293b; color: #38bdf8;
+  }
+
+  .split { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 1020px) { .split { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 11px;
+    overflow: hidden;
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 16px; border-bottom: 1px solid var(--border); background: var(--bg-elev);
+  }
+  .card-title { font-size: 14px; font-weight: 600; }
+  .card-body { padding: 14px 16px; }
+
+  .monitor-row {
+    padding: 13px 16px; border-bottom: 1px solid var(--border); cursor: pointer;
+    transition: background 0.12s;
+  }
+  .monitor-row:last-child { border-bottom: none; }
+  .monitor-row:hover { background: var(--bg-hover); }
+  .monitor-row.selected { background: #1a2338; border-left: 3px solid var(--accent); padding-left: 13px; }
+  .monitor-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .monitor-url { font-family: var(--mono); font-size: 12px; color: var(--muted); word-break: break-all; margin-top: 3px; }
+  .monitor-meta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    margin-top: 9px; font-size: 12px; color: var(--muted);
+  }
+  .monitor-meta strong { color: var(--text); font-weight: 600; }
+
+  .diff-card {
+    border-radius: 8px; padding: 11px 13px; margin-bottom: 10px;
+    border: 1px solid var(--border);
+  }
+  .diff-card.CRITICAL { background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.35); }
+  .diff-card.WARNING { background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.35); }
+  .diff-path { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--text); }
+  .diff-detail { font-family: var(--mono); font-size: 12px; color: #cbd5e1; margin-top: 3px; }
+  .diff-rem { font-size: 12px; color: var(--muted); margin-top: 5px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td code { font-family: var(--mono); font-size: 12px; color: #93c5fd; }
+
+  .section-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 16px 0 8px; }
+  .empty { text-align: center; padding: 36px 20px; color: var(--muted); font-size: 13.5px; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 50;
+    display: none; align-items: center; justify-content: center; padding: 18px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 560px; background: var(--bg-card);
+    border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%; padding: 8px 10px; border-radius: 7px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px;
+  }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+  .plans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .plan-card {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px; padding: 18px;
+  }
+  .plan-card.active-plan { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .plan-price { font-size: 28px; font-weight: 800; margin: 6px 0 10px; }
+  .plan-price span { font-size: 13px; font-weight: 400; color: var(--muted); }
+
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 90;
+    background: #1e293b; border: 1px solid var(--border); color: var(--text);
+    padding: 10px 16px; border-radius: 8px; font-size: 13px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); display: none;
+  }
+  .toast.show { display: block; }
+  .hidden { display: none !important; }
+  pre.schema-raw {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; font-family: var(--mono); font-size: 11.5px; overflow-x: auto;
+    max-height: 260px; color: #cbd5e1;
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:18px;">
+      <div class="brand">
+        <span class="brand-dot">CW</span>
+        <span>ContractWatch</span>
+      </div>
+      <nav class="nav-tabs">
+        <button class="nav-tab active" data-tab="monitors">Monitors</button>
+        <button class="nav-tab" data-tab="incidents">Incidents</button>
+        <button class="nav-tab" data-tab="webhooks">Webhooks</button>
+        <button class="nav-tab" data-tab="billing">License &amp; Plans</button>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <a class="btn btn-sm" href="/status-page" target="_blank">Public Status Page ↗</a>
+      <span id="planBadge" class="badge badge-plan">FREE PLAN</span>
+      <button class="btn btn-primary btn-sm" id="btnNewMonitor">+ New Monitor</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">API Monitors</div><div class="kpi-val" id="kpiTotal">0</div><div class="kpi-sub" id="kpiQuota">0 / 3 plan quota</div></div>
+      <div class="kpi"><div class="kpi-label">Healthy Contracts</div><div class="kpi-val" style="color:var(--ok)" id="kpiHealthy">0</div><div class="kpi-sub" id="kpiWarnCrit">0 warning · 0 critical</div></div>
+      <div class="kpi"><div class="kpi-label">Open Incidents</div><div class="kpi-val" style="color:var(--crit)" id="kpiIncidents">0</div><div class="kpi-sub">Breaking diffs &amp; SLA breaches</div></div>
+      <div class="kpi"><div class="kpi-label">Rolling Uptime</div><div class="kpi-val" id="kpiUptime">100%</div><div class="kpi-sub">Last 100 checks avg</div></div>
+    </section>
+
+    <!-- MONITORS TAB -->
+    <section id="tab-monitors" class="split">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Monitored Endpoints</div>
+          <button class="btn btn-sm" onclick="refreshAll()">Refresh</button>
+        </div>
+        <div id="monitorsList"><div class="empty">Loading monitors...</div></div>
+      </div>
+
+      <div class="card" id="detailCard">
+        <div class="card-header">
+          <div class="card-title" id="detailTitle">Select a Monitor</div>
+          <div id="detailActions" style="display:flex;gap:6px;"></div>
+        </div>
+        <div class="card-body" id="detailBody">
+          <div class="empty">Click any endpoint on the left to inspect its pinned JSON Schema Contract, breaking-change diffs, latency metrics, and 1-click replay controls.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INCIDENTS TAB -->
+    <section id="tab-incidents" class="hidden">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Contract &amp; SLA Incidents</div></div>
+        <div class="card-body" id="incidentsBody"><div class="empty">Loading incidents...</div></div>
+      </div>
+    </section>
+
+    <!-- WEBHOOKS TAB -->
+    <section id="tab-webhooks" class="hidden">
+      <div class="split">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Configured Alert Webhooks</div></div>
+          <div class="card-body" id="webhooksList"><div class="empty">No webhooks configured yet.</div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Add Webhook Channel</div></div>
+          <div class="card-body">
+            <form id="webhookForm">
+              <div class="form-group"><label>Channel Name</label><input name="name" required placeholder="e.g. #prod-api-alerts"></div>
+              <div class="form-group">
+                <label>Provider Format</label>
+                <select name="kind">
+                  <option value="slack">Slack (Block Kit)</option>
+                  <option value="discord">Discord (Embeds)</option>
+                  <option value="telegram">Telegram Bot API</option>
+                  <option value="json">Generic JSON (HMAC-SHA256)</option>
+                </select>
+              </div>
+              <div class="form-group"><label>Webhook URL</label><input name="url" type="url" required placeholder="https://hooks.slack.com/services/..."></div>
+              <div class="form-group"><label>Signing Secret (JSON) or Chat ID (Telegram)</label><input name="secret_or_chat_id" placeholder="Optional"></div>
+              <div style="display:flex;gap:14px;margin:10px 0 14px;font-size:12.5px;">
+                <label><input type="checkbox" name="on_critical" checked> Critical</label>
+                <label><input type="checkbox" name="on_warning" checked> Warning</label>
+                <label><input type="checkbox" name="on_recovery" checked> Recovery</label>
+              </div>
+              <button class="btn btn-primary" type="submit">Add Webhook</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BILLING / POLAR.SH LICENSE TAB -->
+    <section id="tab-billing" class="hidden">
+      <div class="plans-grid" id="plansGrid"></div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Polar.sh License Key Activation</div></div>
+        <div class="card-body">
+          <p style="font-size:13px;color:var(--muted);margin-top:0;">
+            Enter your Polar.sh license key to unlock Pro ($29/mo — 25 monitors, 60s checks) or Team ($99/mo — 250 monitors, 15s checks).
+          </p>
+          <form id="licenseForm" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;">
+            <div class="form-group" style="flex:2;min-width:240px;margin:0;">
+              <label>License Key</label>
+              <input name="license_key" required placeholder="CW-PRO-XXXX-XXXX or Polar.sh key">
+            </div>
+            <div class="form-group" style="flex:1;min-width:200px;margin:0;">
+              <label>Billing Email (optional)</label>
+              <input name="customer_email" type="email" placeholder="ops@company.com">
+            </div>
+            <button class="btn btn-primary" type="submit">Activate License</button>
+            <button class="btn btn-danger" type="button" id="btnDeactivateLicense">Revert to Free</button>
+          </form>
+          <div id="licenseStatusBox" style="margin-top:14px;font-size:13px;color:var(--muted);"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ADD/EDIT MONITOR MODAL -->
+  <div class="modal-backdrop" id="monitorModal">
+    <div class="modal">
+      <div class="card-header">
+        <div class="card-title" id="modalTitle">New API Contract Monitor</div>
+        <button class="btn btn-sm" onclick="closeModal()">✕</button>
+      </div>
+      <div class="card-body">
+        <form id="monitorForm">
+          <input type="hidden" name="id" value="">
+          <div class="form-group"><label>Monitor Name</label><input name="name" required placeholder="e.g. Stripe Checkout Pricing API"></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>HTTP Method</label>
+              <select name="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option></select>
+            </div>
+            <div class="form-group"><label>Expected Status Code</label><input name="expected_status" type="number" value="200" required></div>
+          </div>
+          <div class="form-group"><label>Endpoint URL (SSRF-protected)</label><input name="url" type="url" required placeholder="https://api.example.com/v1/products"></div>
+          <div class="form-row">
+            <div class="form-group"><label>Latency SLA (ms)</label><input name="sla_ms" type="number" value="1500" required></div>
+            <div class="form-group"><label>Check Interval (seconds)</label><input name="interval_sec" type="number" value="300" required></div>
+          </div>
+          <div class="form-group"><label>Custom Headers (JSON object)</label><textarea name="headers" rows="2" placeholder='{"Authorization": "Bearer ..."}'>{}</textarea></div>
+          <div class="form-group"><label>Request Body (for POST/PUT)</label><textarea name="body" rows="2" placeholder='{"query": "ping"}'></textarea></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+            <label style="font-size:12.5px;"><input type="checkbox" name="run_initial_check" checked> Run first check &amp; auto-pin JSON Schema</label>
+            <div style="display:flex;gap:8px;">
+              <button class="btn" type="button" onclick="closeModal()">Cancel</button>
+              <button class="btn btn-primary" type="submit">Save Monitor</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+let state = { monitors: [], selectedId: null, overview: null, license: null };
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+    ...opts,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function renderSparkline(points) {
+  if (!points || points.length === 0) return '<span style="color:var(--muted);font-size:11px;">no data</span>';
+  const w = 110, h = 24;
+  const vals = points.map(p => p.ms);
+  const max = Math.max(...vals, 10);
+  const step = points.length > 1 ? w / (points.length - 1) : w;
+  const coords = points.map((p, i) => {
+    const x = (i * step).toFixed(1);
+    const y = (h - 3 - ((p.ms / max) * (h - 6))).toFixed(1);
+    return `${x},${y}`;
+  }).join(" ");
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle;">
+    <polyline fill="none" stroke="#818cf8" stroke-width="1.6" points="${coords}" />
+  </svg>`;
+}
+
+async function refreshAll() {
+  try {
+    const [ov, mons] = await Promise.all([api("/api/overview"), api("/api/monitors")]);
+    state.overview = ov;
+    state.monitors = mons.monitors || [];
+    renderOverview(ov);
+    renderMonitorsList();
+    if (state.selectedId) {
+      const exists = state.monitors.find(m => m.id === state.selectedId);
+      if (exists) await loadMonitorDetail(state.selectedId);
+      else state.selectedId = null;
+    } else if (state.monitors.length > 0) {
+      state.selectedId = state.monitors[0].id;
+      await loadMonitorDetail(state.selectedId);
+    }
+  } catch (e) { toast("Refresh failed: " + e.message); }
+}
+
+function renderOverview(ov) {
+  document.getElementById("kpiTotal").textContent = ov.total_monitors;
+  document.getElementById("kpiQuota").textContent = `${ov.total_monitors} / ${ov.limits.max_monitors} (${ov.limits.label} plan)`;
+  document.getElementById("kpiHealthy").textContent = ov.healthy;
+  document.getElementById("kpiWarnCrit").textContent = `${ov.warning} warning · ${ov.critical} critical`;
+  document.getElementById("kpiIncidents").textContent = ov.open_incidents;
+  document.getElementById("kpiUptime").textContent = `${ov.avg_uptime_pct}%`;
+  document.getElementById("planBadge").textContent = `${ov.limits.label.toUpperCase()} PLAN`;
+}
+
+function renderMonitorsList() {
+  const el = document.getElementById("monitorsList");
+  if (!state.monitors.length) {
+    el.innerHTML = `<div class="empty">No API endpoints monitored yet.<br><br><button class="btn btn-primary btn-sm" onclick="openNewModal()">+ Add Your First Endpoint</button></div>`;
+    return;
+  }
+  el.innerHTML = state.monitors.map(m => {
+    const met = m.metrics || {};
+    const sel = m.id === state.selectedId ? "selected" : "";
+    const sslTag = m.last_ssl_days != null ? `<span>TLS: <strong>${m.last_ssl_days}d</strong></span>` : "";
+    return `<div class="monitor-row ${sel}" onclick="selectMonitor('${m.id}')">
+      <div class="monitor-top">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="method-tag">${esc(m.method)}</span>
+          <strong style="font-size:14px;">${esc(m.name)}</strong>
+          <span class="badge badge-${esc(m.last_status)}">${esc(m.last_status)}</span>
+        </div>
+        <button class="btn btn-sm" onclick="event.stopPropagation(); replayMonitor('${m.id}')">↻ Replay</button>
+      </div>
+      <div class="monitor-url">${esc(m.url)}</div>
+      <div class="monitor-meta">
+        <span>Contract: <strong>v${m.contract_version || 0}</strong></span>
+        <span>Uptime: <strong>${met.uptime_pct ?? 100}%</strong></span>
+        <span>p50/p95: <strong>${met.p50_ms ?? "–"} / ${met.p95_ms ?? "–"} ms</strong></span>
+        ${sslTag}
+        <span style="margin-left:auto;">${renderSparkline(met.sparkline)}</span>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function selectMonitor(id) {
+  state.selectedId = id;
+  renderMonitorsList();
+  await loadMonitorDetail(id);
+}
+
+async function loadMonitorDetail(id) {
+  try {
+    const data = await api(`/api/monitors/${id}`);
+    renderMonitorDetail(data.monitor);
+  } catch (e) { toast(e.message); }
+}
+
+function renderMonitorDetail(m) {
+  document.getElementById("detailTitle").innerHTML =
+    `<span class="method-tag">${esc(m.method)}</span> ${esc(m.name)} <span class="badge badge-${esc(m.last_status)}">${esc(m.last_status)}</span>`;
+  document.getElementById("detailActions").innerHTML = `
+    <button class="btn btn-sm" onclick="replayMonitor('${m.id}')">↻ Replay Check</button>
+    <button class="btn btn-ok btn-sm" onclick="acceptBaseline('${m.id}')">✓ Accept New Contract</button>
+    <button class="btn btn-danger btn-sm" onclick="deleteMonitor('${m.id}')">Delete</button>
+  `;
+
+  const latestRun = (m.recent_runs || [])[0];
+  const diffs = latestRun ? (latestRun.diffs || []) : [];
+  const diffsHtml = diffs.length
+    ? diffs.map(d => `<div class="diff-card ${esc(d.severity)}">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="diff-path">${esc(d.path)}</span>
+          <span class="badge badge-${esc(d.severity)}">${esc(d.code)}</span>
+        </div>
+        <div class="diff-detail">${esc(d.message)}</div>
+        <div class="diff-rem">${esc(d.remediation || "")}</div>
+      </div>`).join("")
+    : `<div style="padding:10px 12px;border-radius:8px;background:var(--ok-bg);color:#86efac;font-size:12.5px;">
+        No breaking changes or SLA regressions on latest check.
+      </div>`;
+
+  const schemaRows = (m.schema_paths || []).map(p => `<tr>
+    <td><code>${esc(p.path)}</code></td>
+    <td><code>${esc(p.type)}</code></td>
+    <td>${p.required ? "required" : "<span style='color:var(--muted)'>optional</span>"}</td>
+    <td>${p.nullable ? "nullable" : "non-null"}</td>
+  </tr>`).join("");
+
+  const runsRows = (m.recent_runs || []).slice(0, 10).map(r => `<tr>
+    <td style="color:var(--muted)">${esc((r.checked_at || "").replace("T", " ").replace("Z", ""))}</td>
+    <td>${r.status_code ?? "ERR"}</td>
+    <td>${r.latency_ms} ms</td>
+    <td><span class="badge badge-${esc(r.severity)}">${esc(r.severity)}</span></td>
+    <td>${(r.diffs || []).length}</td>
+  </tr>`).join("");
+
+  document.getElementById("detailBody").innerHTML = `
+    <div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-bottom:10px;">${esc(m.url)} · SLA ${m.sla_ms}ms · every ${m.interval_sec}s · Contract v${m.contract_version || 0}</div>
+    <div class="section-label">Latest Contract Diffs &amp; Regressions</div>
+    ${diffsHtml}
+    <div class="section-label">Pinned JSON Schema Contract (v${m.contract_version || 0})</div>
+    ${schemaRows
+      ? `<div style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">
+          <table><thead><tr><th>JSON Path</th><th>Type</th><th>Req</th><th>Null</th></tr></thead><tbody>${schemaRows}</tbody></table>
+         </div>`
+      : `<div class="empty" style="padding:16px;">No contract pinned yet. Click <strong>Replay Check</strong> to infer and pin automatically.</div>`}
+    <div class="section-label">Recent Check Runs</div>
+    ${runsRows
+      ? `<table><thead><tr><th>Time (UTC)</th><th>HTTP</th><th>Latency</th><th>Status</th><th>Diffs</th></tr></thead><tbody>${runsRows}</tbody></table>`
+      : `<div class="empty" style="padding:14px;">No check runs recorded yet.</div>`}
+  `;
+}
+
+async function replayMonitor(id) {
+  toast("Replaying live request...");
+  try {
+    const res = await api(`/api/monitors/${id}/check`, { method: "POST" });
+    toast(`Check complete: ${res.check_run.severity} (${res.check_run.latency_ms}ms)`);
+    await refreshAll();
+  } catch (e) { toast("Replay failed: " + e.message); }
+}
+
+async function acceptBaseline(id) {
+  try {
+    const res = await api(`/api/monitors/${id}/accept-baseline`, { method: "POST" });
+    toast(res.message || "Accepted new contract baseline.");
+    await refreshAll();
+  } catch (e) { toast("Accept baseline failed: " + e.message); }
+}
+
+async function deleteMonitor(id) {
+  if (!confirm("Delete this monitor and all its check history?")) return;
+  try {
+    await api(`/api/monitors/${id}`, { method: "DELETE" });
+    if (state.selectedId === id) state.selectedId = null;
+    toast("Monitor deleted.");
+    await refreshAll();
+  } catch (e) { toast(e.message); }
+}
+
+function openNewModal() {
+  const form = document.getElementById("monitorForm");
+  form.reset();
+  form.id.value = "";
+  form.headers.value = "{}";
+  document.getElementById("modalTitle").textContent = "New API Contract Monitor";
+  document.getElementById("monitorModal").classList.add("open");
+}
+function closeModal() { document.getElementById("monitorModal").classList.remove("open"); }
+document.getElementById("btnNewMonitor").onclick = openNewModal;
+
+document.getElementById("monitorForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  let headers = {};
+  try { headers = JSON.parse(f.headers.value || "{}"); } catch { toast("Headers must be valid JSON"); return; }
+  const payload = {
+    name: f.name.value,
+    method: f.method.value,
+    url: f.url.value,
+    expected_status: Number(f.expected_status.value),
+    sla_ms: Number(f.sla_ms.value),
+    interval_sec: Number(f.interval_sec.value),
+    headers,
+    body: f.body.value,
+    run_initial_check: f.run_initial_check.checked,
+  };
+  try {
+    const res = await api("/api/monitors", { method: "POST", body: JSON.stringify(payload) });
+    closeModal();
+    state.selectedId = res.monitor.id;
+    toast("Monitor created!");
+    await refreshAll();
+  } catch (err) { toast(err.message); }
+};
+
+async function loadIncidents() {
+  const data = await api("/api/incidents");
+  const list = data.incidents || [];
+  const el = document.getElementById("incidentsBody");
+  if (!list.length) { el.innerHTML = `<div class="empty">No contract incidents recorded yet.</div>`; return; }
+  el.innerHTML = `<table><thead><tr><th>Status</th><th>Severity</th><th>Monitor</th><th>Summary</th><th>Started (UTC)</th></tr></thead><tbody>` +
+    list.map(i => `<tr>
+      <td><span class="badge badge-${i.status === 'resolved' ? 'OK' : esc(i.severity)}">${esc(i.status)}</span></td>
+      <td><span class="badge badge-${esc(i.severity)}">${esc(i.severity)}</span></td>
+      <td><strong>${esc(i.monitor_name || i.monitor_id)}</strong></td>
+      <td style="font-family:var(--mono);font-size:12px;">${esc(i.summary)}</td>
+      <td style="color:var(--muted)">${esc((i.started_at || "").replace("T", " ").replace("Z", ""))}</td>
+    </tr>`).join("") + `</tbody></table>`;
+}
+
+async function loadWebhooks() {
+  const data = await api("/api/webhooks");
+  const list = data.webhooks || [];
+  const el = document.getElementById("webhooksList");
+  if (!list.length) { el.innerHTML = `<div class="empty">No webhooks configured. Add Slack, Discord, Telegram, or JSON webhook on the right.</div>`; return; }
+  el.innerHTML = list.map(w => `<div class="diff-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+    <div>
+      <div><strong>${esc(w.name)}</strong> <span class="method-tag">${esc(w.kind.toUpperCase())}</span></div>
+      <div class="monitor-url">${esc(w.url)}</div>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-sm" onclick="testWebhook('${w.id}')">Test</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteWebhook('${w.id}')">Delete</button>
+    </div>
+  </div>`).join("");
+}
+
+document.getElementById("webhookForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await api("/api/webhooks", {
+      method: "POST",
+      body: JSON.stringify({
+        name: f.name.value, kind: f.kind.value, url: f.url.value,
+        secret_or_chat_id: f.secret_or_chat_id.value,
+        on_critical: f.on_critical.checked, on_warning: f.on_warning.checked, on_recovery: f.on_recovery.checked,
+      }),
+    });
+    f.reset();
+    toast("Webhook added!");
+    await loadWebhooks();
+  } catch (err) { toast(err.message); }
+};
+
+async function testWebhook(id) {
+  try { await api(`/api/webhooks/${id}/test`, { method: "POST" }); toast("Test alert delivered!"); }
+  catch (e) { toast("Test delivery failed: " + e.message); }
+}
+async function deleteWebhook(id) {
+  try { await api(`/api/webhooks/${id}`, { method: "DELETE" }); toast("Webhook removed."); await loadWebhooks(); }
+  catch (e) { toast(e.message); }
+}
+
+async function loadLicense() {
+  const data = await api("/api/license");
+  const lic = data.license;
+  const plans = data.plans;
+  document.getElementById("plansGrid").innerHTML = Object.entries(plans).map(([k, p]) => {
+    const active = lic.plan === k ? "active-plan" : "";
+    return `<div class="plan-card ${active}">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>${esc(p.label)}</strong>
+        ${active ? '<span class="badge badge-OK">CURRENT</span>' : ''}
+      </div>
+      <div class="plan-price">$${p.price_monthly}<span>/mo</span></div>
+      <div style="font-size:12.5px;color:var(--muted);">
+        • Up to <strong>${p.max_monitors}</strong> API monitors<br>
+        • Min check interval: <strong>${p.min_interval_sec}s</strong><br>
+        • Up to <strong>${p.max_webhooks}</strong> alert webhooks<br>
+        • Public Status Page included
+      </div>
+    </div>`;
+  }).join("");
+  document.getElementById("licenseStatusBox").innerHTML =
+    `Active plan: <strong>${esc(lic.plan.toUpperCase())}</strong> · Key: <code>${esc(lic.license_key || "none (Free tier)")}</code> · Monitors used: <strong>${data.usage.monitors}</strong>`;
+}
+
+document.getElementById("licenseForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    const res = await api("/api/license/activate", {
+      method: "POST",
+      body: JSON.stringify({ license_key: f.license_key.value, customer_email: f.customer_email.value }),
+    });
+    toast(res.message);
+    await loadLicense();
+    await refreshAll();
+  } catch (err) { toast(err.message); }
+};
+
+document.getElementById("btnDeactivateLicense").onclick = async () => {
+  try {
+    await api("/api/license/deactivate", { method: "POST" });
+    toast("Reverted to Free plan.");
+    await loadLicense();
+    await refreshAll();
+  } catch (e) { toast(e.message); }
+};
+
+// Tabs
+document.querySelectorAll(".nav-tab").forEach(btn => {
+  btn.onclick = async () => {
+    document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const tab = btn.dataset.tab;
+    ["monitors", "incidents", "webhooks", "billing"].forEach(t => {
+      document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+    });
+    if (tab === "incidents") await loadIncidents();
+    if (tab === "webhooks") await loadWebhooks();
+    if (tab === "billing") await loadLicense();
+  };
+});
+
+refreshAll();
+setInterval(refreshAll, 15000);
+</script>
+</body>
+</html>

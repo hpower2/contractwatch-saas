@@ -1,0 +1,25 @@
+services:
+  contractwatch:
+    build: .
+    container_name: contractwatch
+    restart: unless-stopped
+    ports:
+      - "${CW_PORT:-8080}:8080"
+    environment:
+      CW_HOST: "0.0.0.0"
+      CW_PORT: "8080"
+      CW_DB_PATH: "/data/contractwatch.db"
+      CW_SCHEDULER_ENABLED: "${CW_SCHEDULER_ENABLED:-true}"
+      CW_PUBLIC_BASE_URL: "${CW_PUBLIC_BASE_URL:-http://localhost:8080}"
+      POLAR_ORGANIZATION_ID: "${POLAR_ORGANIZATION_ID:-}"
+      CW_ADMIN_API_KEY: "${CW_ADMIN_API_KEY:-}"
+    volumes:
+      - contractwatch_data:/data
+    healthcheck:
+      test: ["CMD", "python3", "-u", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  contractwatch_data:

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ContractWatch — Public API Status</title>
+<style>
+  :root {
+    --bg: #0b0e14; --card: #151b29; --border: #242e42; --text: #e6edf7; --muted: #8b9bb4;
+    --ok: #22c55e; --warn: #f59e0b; --crit: #ef4444;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 34px 20px 60px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .brand { font-weight: 800; font-size: 18px; letter-spacing: -0.02em; }
+  .banner {
+    padding: 18px 20px; border-radius: 11px; margin-bottom: 24px;
+    font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .banner.operational { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.4); color: #86efac; }
+  .banner.degraded { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); color: #fcd34d; }
+  .banner.major_outage { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; }
+  .svc {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 15px 18px; margin-bottom: 12px;
+  }
+  .svc-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .ticks { display: flex; gap: 3px; margin-top: 10px; height: 22px; align-items: flex-end; }
+  .tick { flex: 1; height: 100%; border-radius: 3px; background: #263147; }
+  .tick.OK { background: var(--ok); }
+  .tick.WARNING { background: var(--warn); }
+  .tick.CRITICAL { background: var(--crit); }
+  .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .inc {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 13px 16px; margin-bottom: 10px; font-size: 13px;
+  }
+  .pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; }
+  .pill.OK { background: rgba(34,197,94,0.15); color: #4ade80; }
+  .pill.WARNING { background: rgba(245,158,11,0.15); color: #fbbf24; }
+  .pill.CRITICAL { background: rgba(239,68,68,0.15); color: #f87171; }
+  .pill.PENDING { background: rgba(100,116,139,0.2); color: #94a3b8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">ContractWatch Status</div>
+    <a href="/" style="color:#818cf8;font-size:13px;text-decoration:none;">← Open Console</a>
+  </header>
+
+  <div id="banner" class="banner operational">
+    <span id="bannerText">Loading live API contract status...</span>
+    <span id="updatedAt" style="font-size:12px;font-weight:400;opacity:0.85;"></span>
+  </div>
+
+  <div id="services"></div>
+
+  <h3 style="margin-top:30px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;">Recent Contract Incidents</h3>
+  <div id="incidents"></div>
+</div>
+
+<script>
+function esc(s) {
+  return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+async function loadStatus() {
+  const res = await fetch("/api/public/status");
+  const data = await res.json();
+  const b = document.getElementById("banner");
+  b.className = "banner " + data.overall_status;
+  const labels = {
+    operational: "All API Contracts Operational",
+    degraded: "Degraded Performance / Schema Warnings",
+    major_outage: "Critical API Contract Breaking Change Detected",
+  };
+  document.getElementById("bannerText").textContent = labels[data.overall_status] || "Status Unknown";
+  document.getElementById("updatedAt").textContent = "Updated " + new Date().toLocaleTimeString();
+
+  const svcs = data.services || [];
+  document.getElementById("services").innerHTML = svcs.length
+    ? svcs.map(s => {
+        const pts = (s.sparkline || []).slice(-30);
+        const pad = Math.max(0, 30 - pts.length);
+        const ticks = Array(pad).fill('<div class="tick"></div>').concat(
+          pts.map(p => `<div class="tick ${esc(p.severity)}" title="${esc(p.t)} · ${p.ms}ms (${esc(p.severity)})"></div>`)
+        ).join("");
+        return `<div class="svc">
+          <div class="svc-top">
+            <div><strong>${esc(s.name)}</strong> <span style="font-size:11px;color:var(--muted);font-family:var(--mono);">Contract v${s.contract_version || 0}</span></div>
+            <span class="pill ${esc(s.status)}">${esc(s.status)}</span>
+          </div>
+          <div class="ticks">${ticks}</div>
+          <div class="meta">
+            <span>Uptime: <strong style="color:var(--text)">${s.uptime_pct}%</strong></span>
+            <span>p50: ${s.p50_ms ?? "–"}ms · p95: ${s.p95_ms ?? "–"}ms</span>
+          </div>
+        </div>`;
+      }).join("")
+    : `<div class="svc" style="color:var(--muted);text-align:center;">No public API monitors registered yet.</div>`;
+
+  const incs = data.recent_incidents || [];
+  document.getElementById("incidents").innerHTML = incs.length
+    ? incs.map(i => `<div class="inc">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>${esc(i.monitor_name)} — ${esc(i.title)}</strong>
+          <span class="pill ${i.status === 'resolved' ? 'OK' : esc(i.severity)}">${esc(i.status)}</span>
+        </div>
+        <div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:4px;">${esc(i.summary)}</div>
+      </div>`).join("")
+    : `<div class="inc" style="color:var(--muted);">No recent incidents.</div>`;
+}
+loadStatus();
+setInterval(loadStatus, 30000);
+</script>
+</body>
+</html>
