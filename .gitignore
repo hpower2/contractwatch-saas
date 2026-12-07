@@ -3,6 +3,8 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
+*.key
+*.pem
 .env
 .venv/
 venv/
