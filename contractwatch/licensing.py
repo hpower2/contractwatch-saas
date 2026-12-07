@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import socket
 import urllib.error
@@ -24,19 +25,27 @@ PLAN_LIMITS: Dict[str, Dict[str, Any]] = {
     },
     "pro": {
         "label": "Pro",
-        "price_monthly": 29,
+        "price_monthly": 15,
         "max_monitors": 25,
         "min_interval_sec": 60,
         "max_webhooks": 10,
         "public_status_page": True,
+        "polar_checkout_url": os.environ.get(
+            "POLAR_PRO_CHECKOUT_URL",
+            "https://buy.polar.sh/polar_cl_AiY9aqiTin03wwhYmYoUBDxIciiEyPTJCJWnt3lsgMS",
+        ),
     },
     "team": {
         "label": "Team",
-        "price_monthly": 99,
+        "price_monthly": 49,
         "max_monitors": 250,
         "min_interval_sec": 15,
         "max_webhooks": 100,
         "public_status_page": True,
+        "polar_checkout_url": os.environ.get(
+            "POLAR_TEAM_CHECKOUT_URL",
+            "https://buy.polar.sh/polar_cl_2c4Lzsh4t6O6ekHxIsyqOm0zPdXvfk5v7eQer1MdOiO",
+        ),
     },
 }
 
@@ -61,7 +70,7 @@ def check_monitor_quota(
             return (
                 False,
                 f"Plan limit reached ({limits['label']} allows up to {limits['max_monitors']} monitors). "
-                f"Upgrade to Pro ($29/mo) or Team ($99/mo) via Polar.sh license key.",
+                f"Upgrade to Pro ($15/mo) or Team ($49/mo) via Polar.sh license key.",
             )
 
     if interval_sec < limits["min_interval_sec"]:

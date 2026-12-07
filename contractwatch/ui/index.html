@@ -281,12 +281,53 @@
 
     <!-- BILLING / POLAR.SH LICENSE TAB -->
     <section id="tab-billing" class="hidden">
-      <div class="plans-grid" id="plansGrid"></div>
+      <div class="plans-grid" id="plansGrid">
+        <div class="plan-card active-plan">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Free</strong>
+            <span class="badge badge-OK">CURRENT</span>
+          </div>
+          <div class="plan-price">$0<span>/mo</span></div>
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">
+            • Up to <strong>3</strong> API monitors<br>
+            • Min check interval: <strong>300s</strong><br>
+            • Up to <strong>1</strong> alert webhooks<br>
+            • Public Status Page included
+          </div>
+          <button class="btn" style="width:100%;justify-content:center;" disabled>Current Plan</button>
+        </div>
+        <div class="plan-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Pro</strong>
+          </div>
+          <div class="plan-price">$15<span>/mo</span></div>
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">
+            • Up to <strong>25</strong> API monitors<br>
+            • Min check interval: <strong>60s</strong><br>
+            • Up to <strong>10</strong> alert webhooks<br>
+            • Public Status Page included
+          </div>
+          <a class="btn btn-primary" style="width:100%;justify-content:center;" href="https://buy.polar.sh/polar_cl_AiY9aqiTin03wwhYmYoUBDxIciiEyPTJCJWnt3lsgMS" target="_blank" rel="noopener noreferrer">Upgrade to Pro ($15/mo)</a>
+        </div>
+        <div class="plan-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Team</strong>
+          </div>
+          <div class="plan-price">$49<span>/mo</span></div>
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">
+            • Up to <strong>250</strong> API monitors<br>
+            • Min check interval: <strong>15s</strong><br>
+            • Up to <strong>100</strong> alert webhooks<br>
+            • Public Status Page included
+          </div>
+          <a class="btn btn-primary" style="width:100%;justify-content:center;" href="https://buy.polar.sh/polar_cl_2c4Lzsh4t6O6ekHxIsyqOm0zPdXvfk5v7eQer1MdOiO" target="_blank" rel="noopener noreferrer">Upgrade to Team ($49/mo)</a>
+        </div>
+      </div>
       <div class="card">
         <div class="card-header"><div class="card-title">Polar.sh License Key Activation</div></div>
         <div class="card-body">
           <p style="font-size:13px;color:var(--muted);margin-top:0;">
-            Enter your Polar.sh license key to unlock Pro ($29/mo — 25 monitors, 60s checks) or Team ($99/mo — 250 monitors, 15s checks).
+            Enter your Polar.sh license key to unlock Pro ($15/mo — 25 monitors, 60s checks) or Team ($49/mo — 250 monitors, 15s checks).
           </p>
           <form id="licenseForm" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;">
             <div class="form-group" style="flex:2;min-width:240px;margin:0;">
@@ -641,8 +682,18 @@ async function loadLicense() {
   const data = await api("/api/license");
   const lic = data.license;
   const plans = data.plans;
+  const POLAR_CHECKOUT_URLS = {
+    pro: "https://buy.polar.sh/polar_cl_AiY9aqiTin03wwhYmYoUBDxIciiEyPTJCJWnt3lsgMS",
+    team: "https://buy.polar.sh/polar_cl_2c4Lzsh4t6O6ekHxIsyqOm0zPdXvfk5v7eQer1MdOiO",
+  };
   document.getElementById("plansGrid").innerHTML = Object.entries(plans).map(([k, p]) => {
     const active = lic.plan === k ? "active-plan" : "";
+    const checkoutUrl = p.polar_checkout_url || POLAR_CHECKOUT_URLS[k] || "";
+    const cta = active
+      ? `<button class="btn" style="width:100%;justify-content:center;margin-top:14px;" disabled>Current Plan</button>`
+      : (checkoutUrl
+          ? `<a class="btn btn-primary" style="width:100%;justify-content:center;margin-top:14px;" href="${esc(checkoutUrl)}" target="_blank" rel="noopener noreferrer">Upgrade to ${esc(p.label)} ($${p.price_monthly}/mo)</a>`
+          : "");
     return `<div class="plan-card ${active}">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong>${esc(p.label)}</strong>
@@ -655,6 +706,7 @@ async function loadLicense() {
         • Up to <strong>${p.max_webhooks}</strong> alert webhooks<br>
         • Public Status Page included
       </div>
+      ${cta}
     </div>`;
   }).join("");
   document.getElementById("licenseStatusBox").innerHTML =

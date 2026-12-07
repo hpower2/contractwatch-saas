@@ -1,6 +1,6 @@
 # ContractWatch — Production API & JSON Schema Contract Monitor
 
-**ContractWatch** is a self-hostable B2B SaaS ($29–$99/mo) that continuously monitors production JSON APIs, automatically infers and pins strict JSON Schema Contracts on the first green check, detects breaking schema regressions in real time, and dispatches exact JSONPath diff alerts (`$.data.price: number -> string`) to Slack, Discord, Telegram, or HMAC-signed JSON webhooks.
+**ContractWatch** is a self-hostable B2B SaaS ($15–$49/mo) that continuously monitors production JSON APIs, automatically infers and pins strict JSON Schema Contracts on the first green check, detects breaking schema regressions in real time, and dispatches exact JSONPath diff alerts (`$.data.price: number -> string`) to Slack, Discord, Telegram, or HMAC-signed JSON webhooks.
 
 Zero external Python runtime dependencies — built cleanly on Python 3 stdlib + SQLite WAL for sub-50MB Docker deployments and zero-maintenance reliability.
 
@@ -26,7 +26,7 @@ Zero external Python runtime dependencies — built cleanly on Python 3 stdlib +
 4. **Dark-Mode SaaS Console (`/`) + Public Status Page (`/status-page`) + Polar.sh Licensing**
    - Built-in dark-mode dashboard for monitor management, schema tree inspection, breaking-change diff cards, latency sparklines, webhook settings, and Polar.sh license key activation.
    - Public Status Page at `/status-page` backed by `/api/public/status`.
-   - Plan Tiers: **Free** ($0 — 3 monitors, 300s interval), **Pro** ($29/mo — 25 monitors, 60s interval), **Team** ($99/mo — 250 monitors, 15s interval).
+   - Plan Tiers: **Free** ($0 — 3 monitors, 300s interval), **Pro** ($15/mo — 25 monitors, 60s interval), **Team** ($49/mo — 250 monitors, 15s interval).
 
 ---
 

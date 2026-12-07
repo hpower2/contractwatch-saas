@@ -12,6 +12,7 @@ from contractwatch.alerts import AlertDispatcher, build_payload
 from contractwatch.config import Config
 from contractwatch.db import Database
 from contractwatch.licensing import (
+    PLAN_LIMITS,
     activate_license_key,
     check_monitor_quota,
     deactivate_license,
@@ -139,7 +140,12 @@ class TestAlertsAndLicensing(unittest.TestCase):
         self.assertFalse(ok_act)
         self.assertIn("Invalid", msg)
 
-        # Activate Pro ($29/mo) -> allows 60s interval & 25 monitors
+        # Activate Pro ($15/mo) -> allows 60s interval & 25 monitors
+        self.assertEqual(PLAN_LIMITS["pro"]["price_monthly"], 15)
+        self.assertEqual(
+            PLAN_LIMITS["pro"]["polar_checkout_url"],
+            "https://buy.polar.sh/polar_cl_AiY9aqiTin03wwhYmYoUBDxIciiEyPTJCJWnt3lsgMS",
+        )
         ok_pro, lic, _ = activate_license_key(
             self.db, self.config, "CW-PRO-ABCD-1234", customer_email="cto@acme.io"
         )
@@ -148,7 +154,12 @@ class TestAlertsAndLicensing(unittest.TestCase):
         ok_q, _ = check_monitor_quota(self.db, interval_sec=60, is_create=True)
         self.assertTrue(ok_q)
 
-        # Activate Team ($99/mo) -> allows 15s interval
+        # Activate Team ($49/mo) -> allows 15s interval
+        self.assertEqual(PLAN_LIMITS["team"]["price_monthly"], 49)
+        self.assertEqual(
+            PLAN_LIMITS["team"]["polar_checkout_url"],
+            "https://buy.polar.sh/polar_cl_2c4Lzsh4t6O6ekHxIsyqOm0zPdXvfk5v7eQer1MdOiO",
+        )
         ok_team, lic_t, _ = activate_license_key(
             self.db, self.config, "CW-TEAM-9999-ABCD"
         )
